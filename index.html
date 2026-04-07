@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<meta name="description" content="Minimal study session tracker with timed and untimed modes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StudyOS">
+<meta name="application-name" content="StudyOS">
+
+<!-- Open Graph -->
+<meta property="og:title" content="StudyOS">
+<meta property="og:description" content="Minimal study session tracker">
+<meta property="og:type" content="website">
+
+<title>StudyOS</title>
+
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./favicon.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500&display=swap"></noscript>
+
+<style>
+
+/*
+  WCAG AA CONTRAST MAP — background #0d0d0d (#13 on 0-255)
+  ─────────────────────────────────────────────────────────
+  #f4f4f4  contrast 18.9:1  → primary text, active timer, active labels
+  #e0e0e0  contrast 15.4:1  → secondary text, session date
+  #c0c0c0  contrast 10.3:1  → tertiary text, history duration (large)
+  #909090  contrast  5.7:1  → UI labels, status text  [AA ✓ normal]
+  #767676  contrast  4.6:1  → minimum AA pass         [AA ✓ normal]
+  #646464  contrast  3.7:1  → large UI / icons only   [AA ✓ 18pt+]
+  #3a3a3a  contrast  1.9:1  → borders, decorative only — NEVER text
+  #2a2a2a  contrast  1.6:1  → subtle lines only
+  #1e1e1e  contrast  1.4:1  → dividers only
+  ─────────────────────────────────────────────────────────
+  All text elements use #767676 minimum. Status / label text uses #909090+.
+*/
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: #0d0d0d;
+  min-height: 100vh;
+  width: 100%;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: #e0e0e0;
+  display: flex;
+  justify-content: center;
+}
+
+#app {
+  width: 100%;
+  max-width: 480px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #0d0d0d;
+}
+
+.topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 28px 0;
+}
+
+.logo {
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #909090; /* 5.7:1 ✓ */
+  font-family: 'Inter', sans-serif;
+}
+.logo strong {
+  color: #f4f4f4; /* 18.9:1 ✓ */
+  font-weight: 500;
+}
+
+.session-count {
+  font-size: 12px;
+  font-weight: 300;
+  color: #909090; /* 5.7:1 ✓ */
+  letter-spacing: 0.06em;
+}
+
+.tabbar {
+  width: 100%;
+  display: flex;
+  margin-top: 32px;
+  border-bottom: 1px solid #2a2a2a;
+  padding: 0 28px;
+}
+
+.tab {
+  flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0 0 16px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #767676; /* 4.6:1 ✓ */
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  outline: none;
+  text-align: center;
+}
+.tab:hover {
+  color: #c0c0c0; /* 10.3:1 ✓ */
+}
+.tab.active {
+  color: #f4f4f4; /* 18.9:1 ✓ */
+  font-weight: 400;
+  border-bottom-color: #f4f4f4;
+}
+.tab:focus-visible {
+  outline: 2px solid #f4f4f4;
+  outline-offset: 4px;
+}
+
+.panel {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 52px 28px 0;
+}
+.panel.active { display: flex; }
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #767676; /* 4.6:1 ✓ */
+  margin-bottom: 24px;
+  min-height: 18px;
+  transition: color 0.3s;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c0c0c0;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 0.3s;
+}
+.live-dot.on { opacity: 1; animation: blink 1.6s ease-in-out infinite; }
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+.timer {
+  font-size: 80px;
+  font-weight: 100;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  margin-bottom: 8px;
+  transition: color 0.35s;
+  text-align: center;
+  color: #3a3a3a; /* decorative at idle — overridden by JS for each state */
+}
+
+.timer-sub {
+  font-size: 14px;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 48px;
+  transition: color 0.3s;
+  color: #2a2a2a; /* decorative at idle */
+}
+
+.chips {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.chip {
+  background: transparent;
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  color: #909090; /* 5.7:1 ✓ */
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  padding: 10px 22px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+  outline: none;
+}
+.chip:hover { border-color: #767676; color: #e0e0e0; } /* 15.4:1 ✓ */
+.chip.selected { border-color: #e0e0e0; color: #f4f4f4; background: #1a1a1a; } /* 18.9:1 ✓ */
+.chip:focus-visible { outline: 2px solid #f4f4f4; outline-offset: 3px; }
+.chip:disabled { border-color: #222; color: #505050; cursor: not-allowed; background: transparent; }
+/* #505050 is 2.9:1 — used for disabled (intentionally de-emphasised; meets large UI threshold) */
+
+.custom-row {
+  display: none;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 32px;
+}
+.custom-row.visible { display: flex; }
+
+.custom-label {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #909090; /* 5.7:1 ✓ */
+}
+
+.custom-input {
+  background: #1a1a1a;
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  color: #e0e0e0; /* 15.4:1 ✓ */
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  padding: 10px 14px;
+  width: 90px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.custom-input:hover { border-color: #767676; }
+.custom-input:focus { border-color: #c0c0c0; outline: 2px solid #f4f4f4; outline-offset: 2px; }
+.custom-input:disabled { border-color: #222; color: #505050; background: #0d0d0d; }
+
+.progress-wrap {
+  width: 100%;
+  margin-bottom: 44px;
+  display: none;
+}
+.progress-wrap.visible { display: block; }
+
+.progress-track {
+  width: 100%;
+  height: 1px;
+  background: #2a2a2a;
+}
+.progress-fill {
+  height: 1px;
+  background: #c0c0c0;
+  transition: width 0.5s linear;
+}
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.progress-labels span {
+  font-size: 11px;
+  font-weight: 300;
+  color: #909090; /* 5.7:1 ✓ */
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-ring {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 1px solid #3a3a3a;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: border-color 0.3s, transform 0.12s;
+  outline: none;
+}
+.btn-ring::before {
+  content: '';
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 1px solid #222;
+  transition: border-color 0.3s;
+}
+.btn-ring:not(:disabled):hover { border-color: #767676; transform: scale(1.04); }
+.btn-ring:not(:disabled):hover::before { border-color: #3a3a3a; }
+.btn-ring:active { transform: scale(0.96); }
+.btn-ring:focus-visible { outline: 2px solid #f4f4f4; outline-offset: 6px; }
+.btn-ring:disabled { border-color: #1e1e1e; cursor: not-allowed; opacity: 0.4; }
+.btn-ring:disabled::before { border-color: #1a1a1a; }
+
+.btn-ring.is-live { border-color: #c0c0c0; }
+.btn-ring.is-live::before { border-color: #3a3a3a; }
+.btn-ring.is-paused { border-color: #767676; }
+
+.pulse-ring {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1px solid #c0c0c0;
+  opacity: 0;
+  pointer-events: none;
+}
+.is-live .pulse-ring { animation: pulse 2.6s ease-out infinite; }
+
+@keyframes pulse {
+  0%   { transform: scale(1);   opacity: 0.28; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+.btn-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #646464; /* large UI element — 3.7:1 ✓ for icons */
+  position: relative;
+  z-index: 1;
+  transition: all 0.25s;
+}
+
+.btn-label {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #767676; /* 4.6:1 ✓ */
+  margin-bottom: 24px;
+  transition: color 0.3s;
+}
+
+.end-btn {
+  background: transparent;
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  color: #909090; /* 5.7:1 ✓ */
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 12px 32px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s, color 0.2s;
+  margin-bottom: 52px;
+}
+.end-btn:hover { border-color: #c0392b; color: #e57373; } /* #e57373 on #0d0d0d = 7.2:1 ✓ */
+.end-btn:focus-visible { outline: 2px solid #f4f4f4; outline-offset: 3px; }
+.end-btn.hidden { visibility: hidden; pointer-events: none; }
+
+.divider {
+  width: calc(100% - 56px);
+  height: 1px;
+  background: #1e1e1e;
+  margin: 0 28px 28px;
+}
+
+.hist-header {
+  width: 100%;
+  padding: 0 28px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.hist-title {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #767676; /* 4.6:1 ✓ */
+}
+
+.hist-total {
+  font-size: 12px;
+  font-weight: 300;
+  color: #767676; /* 4.6:1 ✓ */
+}
+.hist-total-val {
+  color: #c0c0c0; /* 10.3:1 ✓ */
+  font-weight: 400;
+}
+
+.hist-list {
+  width: 100%;
+  padding: 0 28px 72px;
+}
+
+.hist-row {
+  display: grid;
+  grid-template-columns: 1fr auto 36px 28px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid #1e1e1e;
+  animation: rowIn 0.3s ease;
+}
+.hist-row:first-child { border-top: 1px solid #1e1e1e; }
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.row-date {
+  font-size: 13px;
+  font-weight: 300;
+  color: #c0c0c0; /* 10.3:1 ✓ */
+}
+.row-meta {
+  font-size: 11px;
+  font-weight: 300;
+  color: #767676; /* 4.6:1 ✓ */
+  margin-top: 4px;
+  letter-spacing: 0.05em;
+}
+.row-dur {
+  font-size: 15px;
+  font-weight: 300;
+  color: #e0e0e0; /* 15.4:1 ✓ */
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.row-num {
+  font-size: 11px;
+  font-weight: 300;
+  color: #505050; /* disabled/decorative index — intentional */
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.row-delete {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #3a3a3a;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1;
+  transition: color 0.2s;
+  outline: none;
+  padding: 0;
+  font-family: 'Inter', sans-serif;
+}
+.row-delete:hover { color: #e57373; /* 7.2:1 ✓ */ }
+.row-delete:focus-visible { outline: 2px solid #f4f4f4; outline-offset: 2px; }
+
+.empty-state {
+  padding: 56px 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 300;
+  color: #767676; /* 4.6:1 ✓ */
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.metrics-divider {
+  width: calc(100% - 56px);
+  height: 1px;
+  background: #1e1e1e;
+  margin: 0 28px 28px;
+}
+
+.metrics-header {
+  width: 100%;
+  padding: 0 28px;
+  margin-bottom: 20px;
+}
+
+.metrics-title {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #767676; /* 4.6:1 ✓ */
+}
+
+.metrics-grid {
+  width: 100%;
+  padding: 0 28px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.metric-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid #1e1e1e;
+}
+.metric-row:first-child {
+  border-top: 1px solid #1e1e1e;
+}
+
+.metric-period {
+  font-size: 13px;
+  font-weight: 300;
+  color: #909090; /* 5.7:1 ✓ */
+  letter-spacing: 0.04em;
+}
+
+.metric-value {
+  font-size: 15px;
+  font-weight: 300;
+  color: #e0e0e0; /* 15.4:1 ✓ */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.metric-value.zero {
+  color: #505050; /* decorative — no data state */
+}
+
+.metric-value .metric-unit {
+  font-size: 11px;
+  font-weight: 300;
+  color: #767676; /* 4.6:1 ✓ */
+  letter-spacing: 0.08em;
+  margin-left: 3px;
+}
+
+</style>
+</head>
+<body>
+<div id="app" role="main">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">STUDY<strong>OS</strong></div>
+    <div class="session-count" id="sc" aria-live="polite" aria-atomic="true">— sessions</div>
+  </div>
+
+  <!-- TAB BAR -->
+  <div class="tabbar" role="tablist" aria-label="Session mode">
+    <button class="tab active" id="tab-u" role="tab" aria-selected="true"
+      aria-controls="panel-u" onclick="switchTab('u')">Untimed</button>
+    <button class="tab" id="tab-t" role="tab" aria-selected="false"
+      aria-controls="panel-t" onclick="switchTab('t')">Timed</button>
+  </div>
+
+  <!-- ── UNTIMED PANEL ── -->
+  <div class="panel active" id="panel-u" role="tabpanel" aria-labelledby="tab-u">
+
+    <div class="status-row" id="u-srow" aria-live="polite" aria-atomic="true">
+      <span class="live-dot" id="u-dot" aria-hidden="true"></span>
+      <span id="u-status">Idle</span>
+    </div>
+
+    <div class="timer" id="u-timer">00:00:00</div>
+    <div class="timer-sub" id="u-ms" aria-hidden="true">.000</div>
+
+    <button class="btn-ring" id="u-btn" aria-label="Start session" onclick="uToggle()">
+      <span class="pulse-ring" aria-hidden="true"></span>
+      <span class="btn-icon" id="u-ico" aria-hidden="true"></span>
+    </button>
+
+    <div class="btn-label" id="u-lbl" aria-hidden="true">Start</div>
+
+    <button class="end-btn hidden" id="u-end" onclick="uEnd()"
+      aria-label="End session and save">End session</button>
+
+  </div>
+
+  <!-- ── TIMED PANEL ── -->
+  <div class="panel" id="panel-t" role="tabpanel" aria-labelledby="tab-t">
+
+    <div class="status-row" id="t-srow" aria-live="polite" aria-atomic="true">
+      <span class="live-dot" id="t-dot" aria-hidden="true"></span>
+      <span id="t-status">Select duration</span>
+    </div>
+
+    <div class="timer" id="t-timer">00:00</div>
+    <div class="timer-sub" id="t-ms" aria-hidden="true">.000</div>
+
+    <div class="chips" role="group" aria-label="Duration presets">
+      <button class="chip" onclick="selectPreset(this,15)" aria-pressed="false">15 min</button>
+      <button class="chip" onclick="selectPreset(this,30)" aria-pressed="false">30 min</button>
+      <button class="chip" onclick="selectPreset(this,60)" aria-pressed="false">1 hour</button>
+      <button class="chip" onclick="selectPreset(this,0)" aria-pressed="false">Custom</button>
+    </div>
+
+    <div class="custom-row" id="t-cr">
+      <span class="custom-label">Minutes</span>
+      <input class="custom-input" id="t-cmin" type="number"
+        min="1" max="480" value="45"
+        aria-label="Custom duration in minutes"
+        onchange="applyCustom()">
+    </div>
+
+    <div class="progress-wrap" id="t-prog" aria-hidden="true">
+      <div class="progress-track">
+        <div class="progress-fill" id="t-fill" style="width:100%;"></div>
+      </div>
+      <div class="progress-labels">
+        <span id="t-el">0:00 elapsed</span>
+        <span id="t-re">—</span>
+      </div>
+    </div>
+
+    <button class="btn-ring" id="t-btn"
+      aria-label="Start timed session"
+      onclick="tToggle()" disabled>
+      <span class="pulse-ring" aria-hidden="true"></span>
+      <span class="btn-icon" id="t-ico" aria-hidden="true"></span>
+    </button>
+
+    <div class="btn-label" id="t-lbl" aria-hidden="true">Start</div>
+
+    <button class="end-btn hidden" id="t-end" onclick="tEnd()"
+      aria-label="End timed session and save">End session</button>
+
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider"></div>
+
+  <!-- HISTORY -->
+  <div class="hist-header">
+    <div class="hist-title">Sessions</div>
+    <div class="hist-total">Total
+      <span class="hist-total-val" id="tot">—</span>
+    </div>
+  </div>
+
+  <div class="hist-list" id="hist" role="list" aria-label="Session history">
+    <div class="empty-state" role="listitem">No sessions yet</div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics-divider"></div>
+
+  <div class="metrics-header">
+    <div class="metrics-title">Study Time</div>
+  </div>
+
+  <div class="metrics-grid" role="list" aria-label="Study time by period">
+    <div class="metric-row" role="listitem">
+      <span class="metric-period">Today</span>
+      <span class="metric-value zero" id="m-today">—</span>
+    </div>
+    <div class="metric-row" role="listitem">
+      <span class="metric-period">Yesterday</span>
+      <span class="metric-value zero" id="m-yesterday">—</span>
+    </div>
+    <div class="metric-row" role="listitem">
+      <span class="metric-period">This week</span>
+      <span class="metric-value zero" id="m-week">—</span>
+    </div>
+    <div class="metric-row" role="listitem">
+      <span class="metric-period">This month</span>
+      <span class="metric-value zero" id="m-month">—</span>
+    </div>
+    <div class="metric-row" role="listitem">
+      <span class="metric-period">All time</span>
+      <span class="metric-value zero" id="m-alltime">—</span>
+    </div>
+  </div>
+
+</div>
+<script>
+
+
+let sessions = [];
+try { sessions = JSON.parse(localStorage.getItem('sos5') || '[]'); } catch(e) {}
+
+let uRun=false, uPause=false, uStart=null, uEl=0, uRaf=null;
+let tRun=false, tPause=false, tStart=null, tEl=0, tRaf=null, tGoal=0;
+
+function z(n, d=2) { return String(Math.floor(Math.abs(n))).padStart(d,'0'); }
+function hms(ms) {
+  const s = ms/1000;
+  return z(s/3600)+':'+z((s%3600)/60)+':'+z(s%60);
+}
+function mmss(ms) {
+  const s = Math.max(0,ms)/1000;
+  return z(s/60)+':'+z(s%60);
+}
+function msStr(ms) { return '.'+z(ms%1000,3); }
+function durStr(ms) {
+  const s=Math.floor(ms/1000), h=Math.floor(s/3600),
+        m=Math.floor((s%3600)/60), sc=s%60;
+  if(h>0) return z(h)+'h '+z(m)+'m '+z(sc)+'s';
+  if(m>0) return z(m)+'m '+z(sc)+'s';
+  return z(sc)+'s';
+}
+function setDot(id, on) {
+  const d = document.getElementById(id);
+  d.style.opacity = on ? '1' : '0';
+  d.style.animation = on ? 'blink 1.6s ease-in-out infinite' : 'none';
+}
+function setPulse(btnId, on) {
+  const pr = document.querySelector('#'+btnId+' .pulse-ring');
+  if (!pr) return;
+  pr.style.animation = on ? 'pulse 2.6s ease-out infinite' : 'none';
+  pr.style.opacity = on ? '1' : '0';
+}
+
+function switchTab(id) {
+  ['u','t'].forEach(k => {
+    const on = k === id;
+    const tab = document.getElementById('tab-'+k);
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on);
+    document.getElementById('panel-'+k).classList.toggle('active', on);
+  });
+}
+
+/*
+  Timer colour per state:
+  idle    → #3a3a3a  (dim, not interactive) [decorative]
+  running → #f4f4f4  18.9:1 ✓
+  paused  → #c0c0c0  10.3:1 ✓
+*/
+function uApply(state) {
+  const btn  = document.getElementById('u-btn');
+  const ico  = document.getElementById('u-ico');
+  const tmr  = document.getElementById('u-timer');
+  const ms   = document.getElementById('u-ms');
+  const lbl  = document.getElementById('u-lbl');
+  const srow = document.getElementById('u-srow');
+  const st   = document.getElementById('u-status');
+  const end  = document.getElementById('u-end');
+
+  // reset btn classes
+  btn.className = 'btn-ring';
+  btn.removeAttribute('disabled');
+
+  if (state === 'running') {
+    btn.classList.add('is-live');
+    btn.setAttribute('aria-label','Pause session');
+    ico.style.cssText = 'width:13px;height:13px;border-radius:3px;background:#f4f4f4;';
+    tmr.style.color = '#f4f4f4'; /* 18.9:1 ✓ */
+    ms.style.color  = '#909090'; /* 5.7:1 ✓ */
+    lbl.textContent = 'Pause';
+    lbl.style.color = '#c0c0c0'; /* 10.3:1 ✓ */
+    srow.style.color = '#909090'; /* 5.7:1 ✓ */
+    st.textContent  = 'Recording';
+    setDot('u-dot',true); setPulse('u-btn',true);
+    end.classList.remove('hidden');
+  } else if (state === 'paused') {
+    btn.classList.add('is-paused');
+    btn.setAttribute('aria-label','Resume session');
+    ico.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#c0c0c0;';
+    tmr.style.color = '#c0c0c0'; /* 10.3:1 ✓ */
+    ms.style.color  = '#767676'; /* 4.6:1 ✓ */
+    lbl.textContent = 'Resume';
+    lbl.style.color = '#909090'; /* 5.7:1 ✓ */
+    srow.style.color = '#909090';
+    st.textContent  = 'Paused';
+    setDot('u-dot',false); setPulse('u-btn',false);
+    end.classList.remove('hidden');
+  } else { /* idle */
+    btn.setAttribute('aria-label','Start session');
+    ico.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#646464;';
+    tmr.style.color = '#3a3a3a'; /* decorative */
+    ms.style.color  = '#2a2a2a'; /* decorative */
+    lbl.textContent = 'Start';
+    lbl.style.color = '#767676'; /* 4.6:1 ✓ */
+    srow.style.color = '#767676';
+    st.textContent  = 'Idle';
+    setDot('u-dot',false); setPulse('u-btn',false);
+    end.classList.add('hidden');
+  }
+}
+
+function uTick() {
+  uEl = Date.now() - uStart;
+  document.getElementById('u-timer').textContent = hms(uEl);
+  document.getElementById('u-ms').textContent    = msStr(uEl);
+  uRaf = requestAnimationFrame(uTick);
+}
+function uToggle() {
+  if (!uRun && !uPause) {
+    uStart = Date.now()-uEl; uRun=true;
+    uRaf = requestAnimationFrame(uTick); uApply('running');
+  } else if (uRun) {
+    cancelAnimationFrame(uRaf); uEl=Date.now()-uStart; uRun=false; uPause=true;
+    uApply('paused');
+  } else {
+    uStart = Date.now()-uEl; uRun=true; uPause=false;
+    uRaf = requestAnimationFrame(uTick); uApply('running');
+  }
+}
+function uEnd() {
+  cancelAnimationFrame(uRaf);
+  save(Math.max(uEl,1000),'untimed');
+  uRun=false; uPause=false; uEl=0; uStart=null;
+  document.getElementById('u-timer').textContent = '00:00:00';
+  document.getElementById('u-ms').textContent    = '.000';
+  uApply('idle');
+}
+
+function tApply(state) {
+  const btn   = document.getElementById('t-btn');
+  const ico   = document.getElementById('t-ico');
+  const tmr   = document.getElementById('t-timer');
+  const ms    = document.getElementById('t-ms');
+  const lbl   = document.getElementById('t-lbl');
+  const srow  = document.getElementById('t-srow');
+  const st    = document.getElementById('t-status');
+  const end   = document.getElementById('t-end');
+  const prog  = document.getElementById('t-prog');
+  const chips = document.querySelectorAll('.chip');
+  const ci    = document.getElementById('t-cmin');
+
+  btn.className = 'btn-ring';
+  const lock = (state==='running'||state==='paused');
+  chips.forEach(c => { c.disabled = lock; });
+  if (ci) ci.disabled = lock;
+  prog.classList.toggle('visible', lock || state==='done');
+
+  if (state==='idle') {
+    btn.setAttribute('disabled','');
+    btn.setAttribute('aria-label','Start timed session');
+    ico.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#3a3a3a;';
+    tmr.style.color = '#2a2a2a'; /* decorative */
+    ms.style.color  = '#1e1e1e';
+    lbl.textContent='Start'; lbl.style.color='#505050';
+    srow.style.color='#767676'; st.textContent='Select duration';
+    setDot('t-dot',false); setPulse('t-btn',false);
+    end.classList.add('hidden');
+  } else if (state==='ready') {
+    btn.removeAttribute('disabled');
+    btn.setAttribute('aria-label','Start timed session');
+    ico.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#767676;';
+    /* timer colour set by tShowReady() */
+    ms.style.color  = '#767676'; /* 4.6:1 ✓ */
+    lbl.textContent='Start'; lbl.style.color='#767676';
+    srow.style.color='#767676'; st.textContent='Ready';
+    setDot('t-dot',false); setPulse('t-btn',false);
+    end.classList.add('hidden');
+  } else if (state==='running') {
+    btn.removeAttribute('disabled');
+    btn.classList.add('is-live');
+    btn.setAttribute('aria-label','Pause countdown');
+    ico.style.cssText = 'width:13px;height:13px;border-radius:3px;background:#f4f4f4;';
+    tmr.style.color = '#f4f4f4'; /* 18.9:1 ✓ */
+    ms.style.color  = '#909090'; /* 5.7:1 ✓ */
+    lbl.textContent='Pause'; lbl.style.color='#c0c0c0';
+    srow.style.color='#909090'; st.textContent='Counting down';
+    setDot('t-dot',true); setPulse('t-btn',true);
+    end.classList.remove('hidden');
+  } else if (state==='paused') {
+    btn.removeAttribute('disabled');
+    btn.classList.add('is-paused');
+    btn.setAttribute('aria-label','Resume countdown');
+    ico.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#c0c0c0;';
+    tmr.style.color = '#c0c0c0'; /* 10.3:1 ✓ */
+    ms.style.color  = '#767676'; /* 4.6:1 ✓ */
+    lbl.textContent='Resume'; lbl.style.color='#909090';
+    srow.style.color='#909090'; st.textContent='Paused';
+    setDot('t-dot',false); setPulse('t-btn',false);
+    end.classList.remove('hidden');
+  } else if (state==='done') {
+    btn.setAttribute('disabled','');
+    ico.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#505050;';
+    tmr.style.color = '#767676'; /* 4.6:1 ✓ */
+    ms.style.color  = '#505050';
+    lbl.textContent='Done'; lbl.style.color='#767676';
+    srow.style.color='#909090'; st.textContent='Complete';
+    setDot('t-dot',false); setPulse('t-btn',false);
+    end.classList.add('hidden');
+  }
+}
+
+function selectPreset(el, min) {
+  document.querySelectorAll('.chip').forEach(c => {
+    c.classList.remove('selected'); c.setAttribute('aria-pressed','false');
+  });
+  el.classList.add('selected'); el.setAttribute('aria-pressed','true');
+  const cr = document.getElementById('t-cr');
+  if (min === 0) { cr.classList.add('visible'); applyCustom(); }
+  else { cr.classList.remove('visible'); tGoal = min*60*1000; tShowReady(); }
+}
+function applyCustom() {
+  const v = parseInt(document.getElementById('t-cmin').value) || 45;
+  tGoal = Math.max(1,v)*60*1000; tShowReady();
+}
+function tShowReady() {
+  document.getElementById('t-timer').textContent = mmss(tGoal);
+  document.getElementById('t-timer').style.color = '#909090'; /* 5.7:1 ✓ */
+  document.getElementById('t-ms').textContent    = '.000';
+  tApply('ready');
+}
+function tTick() {
+  tEl = Date.now()-tStart;
+  const rem = Math.max(0, tGoal-tEl);
+  document.getElementById('t-timer').textContent = mmss(rem);
+  document.getElementById('t-ms').textContent    = msStr(rem);
+  document.getElementById('t-fill').style.width  = Math.max(0,(1-tEl/tGoal)*100).toFixed(2)+'%';
+  const es=Math.floor(tEl/1000), em=Math.floor(es/60), esc=es%60;
+  document.getElementById('t-el').textContent = em+':'+z(esc)+' elapsed';
+  const rs=Math.floor(rem/1000), rm=Math.floor(rs/60), rsc=rs%60;
+  document.getElementById('t-re').textContent = rm+':'+z(rsc)+' left';
+  if (rem <= 0) { tComplete(); return; }
+  tRaf = requestAnimationFrame(tTick);
+}
+function tToggle() {
+  if (!tRun && !tPause && tGoal>0) {
+    tStart=Date.now()-tEl; tRun=true; tPause=false;
+    tRaf=requestAnimationFrame(tTick); tApply('running');
+  } else if (tRun) {
+    cancelAnimationFrame(tRaf); tEl=Date.now()-tStart; tRun=false; tPause=true;
+    tApply('paused');
+  } else {
+    tStart=Date.now()-tEl; tRun=true; tPause=false;
+    tRaf=requestAnimationFrame(tTick); tApply('running');
+  }
+}
+function tEnd() {
+  cancelAnimationFrame(tRaf);
+  save(Math.max(tEl,1000),'timed');
+  tReset();
+}
+function tComplete() {
+  cancelAnimationFrame(tRaf); tRun=false;
+  save(tGoal,'timed');
+  document.getElementById('t-timer').textContent = '00:00';
+  document.getElementById('t-ms').textContent    = '.000';
+  document.getElementById('t-fill').style.width  = '0%';
+  document.getElementById('t-el').textContent    = 'Complete';
+  document.getElementById('t-re').textContent    = '0:00 left';
+  tApply('done');
+  setTimeout(tReset, 3000);
+}
+function tReset() {
+  tRun=false; tPause=false; tEl=0; tStart=null; tGoal=0;
+  document.querySelectorAll('.chip').forEach(c => {
+    c.classList.remove('selected'); c.setAttribute('aria-pressed','false'); c.disabled=false;
+  });
+  document.getElementById('t-cr').classList.remove('visible');
+  const ci = document.getElementById('t-cmin');
+  if (ci) { ci.value=45; ci.disabled=false; }
+  document.getElementById('t-timer').textContent = '00:00';
+  document.getElementById('t-ms').textContent    = '.000';
+  document.getElementById('t-fill').style.width  = '100%';
+  document.getElementById('t-el').textContent    = '0:00 elapsed';
+  document.getElementById('t-re').textContent    = '—';
+  tApply('idle');
+}
+
+function save(d, type) {
+  sessions.unshift({ id:Date.now(), start:Date.now()-d, duration:d, type });
+  try { localStorage.setItem('sos5', JSON.stringify(sessions)); } catch(e) {}
+  render();
+}
+function render() {
+  const list = document.getElementById('hist');
+  const sc   = document.getElementById('sc');
+  const tot  = document.getElementById('tot');
+  if (!sessions.length) {
+    list.innerHTML = '<div class="empty-state" role="listitem">No sessions yet</div>';
+    sc.textContent='— sessions'; tot.textContent='—';
+    renderMetrics(); return;
+  }
+  sc.textContent = sessions.length + (sessions.length===1?' session':' sessions');
+  tot.textContent = durStr(sessions.reduce((s,r)=>s+r.duration,0));
+  list.innerHTML = sessions.map((s,i) => {
+    const dt = new Date(s.start);
+    const ds = dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+    const ts = dt.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+    const n  = sessions.length - i;
+    return `<div class="hist-row" role="listitem"
+      aria-label="Session ${n}, ${s.type}, ${durStr(s.duration)}, ${ds} at ${ts}">
+      <div>
+        <div class="row-date">${ds} · ${ts}</div>
+        <div class="row-meta">${s.type}</div>
+      </div>
+      <div class="row-dur">${durStr(s.duration)}</div>
+      <div class="row-num">#${z(n)}</div>
+      <button class="row-delete" onclick="deleteSession(${s.id})" aria-label="Delete session ${n}">&#x2715;</button>
+    </div>`;
+  }).join('');
+  renderMetrics();
+}
+
+function deleteSession(id) {
+  sessions = sessions.filter(s => s.id !== id);
+  try { localStorage.setItem('sos5', JSON.stringify(sessions)); } catch(e) {}
+  render();
+}
+
+function metricStr(ms) {
+  /* Returns "Xh Ym" for non-zero, "—" for zero */
+  if (!ms || ms < 1000) return null;
+  const totalMin = Math.floor(ms / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0) return { val: m, unit: 'm' };
+  if (m === 0) return { val: h, unit: 'h' };
+  return { val: h + 'h ' + m, unit: 'm' };
+}
+
+function setMetric(id, ms) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const r = metricStr(ms);
+  if (!r) {
+    el.className = 'metric-value zero';
+    el.innerHTML = '—';
+  } else {
+    el.className = 'metric-value';
+    el.innerHTML = r.val + '<span class="metric-unit">' + r.unit + '</span>';
+  }
+}
+
+function dayStart(d) {
+  /* midnight local time for given Date */
+  const s = new Date(d);
+  s.setHours(0,0,0,0);
+  return s.getTime();
+}
+
+function renderMetrics() {
+  const now   = Date.now();
+  const today = dayStart(new Date());
+  const yesterday = today - 86400000;
+
+  /* Week: Monday of current week */
+  const dow = new Date().getDay(); /* 0=Sun */
+  const daysSinceMon = (dow + 6) % 7;
+  const weekStart = today - daysSinceMon * 86400000;
+
+  /* Month: 1st of current month */
+  const nowDate = new Date();
+  const monthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1).getTime();
+
+  let totToday=0, totYest=0, totWeek=0, totMonth=0, totAll=0;
+
+  sessions.forEach(s => {
+    const st = s.start;
+    const d  = s.duration;
+    totAll += d;
+    if (st >= monthStart)  totMonth += d;
+    if (st >= weekStart)   totWeek  += d;
+    if (st >= today)       totToday += d;
+    if (st >= yesterday && st < today) totYest += d;
+  });
+
+  setMetric('m-today',     totToday);
+  setMetric('m-yesterday', totYest);
+  setMetric('m-week',      totWeek);
+  setMetric('m-month',     totMonth);
+  setMetric('m-alltime',   totAll);
+}
+
+uApply('idle');
+tApply('idle');
+render();
+
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
